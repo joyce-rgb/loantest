@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>企業貸款資格判定系統 - 安全雲端版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        body { font-family: 'Noto Sans TC', sans-serif; }
+        .animate-fade-in { animation: fadeIn 0.5s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        function App() {
+            const [node, setNode] = useState(null);
+            const [loading, setLoading] = useState(true);
+            const [history, setHistory] = useState([]); // 存 ID 用於回上一頁
+
+            // 初始化載入第一題
+            useEffect(() => {
+                fetchNode();
+            }, []);
+
+            const fetchNode = async (currentId = '', optionIndex = '') => {
+                setLoading(true);
+                try {
+                    let url = '/api/check';
+                    if (currentId) {
+                        url += `?currentId=${currentId}`;
+                        if (optionIndex !== '') {
+                            url += `&optionIndex=${optionIndex}`;
+                        }
+                    }
+                    const res = await fetch(url);
+                    const data = await res.json();
+                    setNode(data);
+                    
+                    // 如果是新的題目(前進)，加入歷史紀錄
+                    if (currentId && optionIndex !== '') {
+                         // 邏輯由後端控制，前端只負責顯示
+                    }
+                } catch (error) {
+                    alert("連線錯誤，請稍後再試");
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            const handleSelect = (index) => {
+                // 將目前的 ID 和選擇的索引傳給後端
+                setHistory([...history, node.id]);
+                fetchNode(node.id, index);
+            };
+
+            const handleBack = () => {
+                const prevHistory = [...history];
+                const prevId = prevHistory.pop();
+                setHistory(prevHistory);
+                // 直接讀取上一個 ID
+                fetchNode(prevId);
+            };
+
+            const handleReset = () => {
+                setHistory([]);
+                fetchNode(); // 不帶參數即為 START
+            };
+
+            if (loading || !node) return <div className="min-h-screen flex items-center justify-center">載入中...</div>;
+
+            return (
+                <div className="min-h-screen py-8 px-4 flex flex-col items-center">
+                    <div className="max-w-xl w-full">
+                        <header className="mb-8 text-center">
+                            <h1 className="text-3xl font-extrabold text-slate-800 mb-2">🌳 企業貸款資格判定</h1>
+                            <p className="text-slate-500">快速判定您目前的融資管道與資格</p>
+                        </header>
+
+                        <div className="bg-white rounded-2xl shadow-xl border border-slate-100 p-6 md:p-8 animate-fade-in">
+                            {node.type !== 'RESULT' ? (
+                                <div className="space-y-6">
+                                    <div className="space-y-1">
+                                        <p className="text-blue-600 font-bold text-sm uppercase tracking-wider">{node.title}</p>
+                                        <h2 className="text-xl font-bold text-slate-800">{node.question}</h2>
+                                    </div>
+                                    <div className="grid gap-3">
+                                        {node.options.map((opt, i) => (
+                                            <button 
+                                                key={i} 
+                                                onClick={() => handleSelect(i)}
+                                                className="w-full text-left p-4 rounded-xl border-2 border-slate-50 hover:border-blue-500 hover:bg-blue-50 transition-all font-medium flex justify-between items-center"
+                                            >
+                                                {opt.label}
+                                                <span className="text-slate-300">→</span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                    {history.length > 0 && (
+                                        <button onClick={handleBack} className="text-slate-400 text-sm hover:underline">← 回到上一題</button>
+                                    )}
+                                </div>
+                            ) : (
+                                <div className="space-y-6">
+                                    <div className={`p-4 rounded-xl flex items-center gap-3 ${
+                                        node.status === 'SUCCESS' ? 'bg-emerald-50 text-emerald-700' :
+                                        node.status === 'WARNING' ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700'
+                                    }`}>
+                                        <h2 className="text-2xl font-bold">{node.title}</h2>
+                                    </div>
+                                    <p className="text-slate-600 text-lg">{node.content}</p>
+                                    {node.tips && (
+                                        <div className="bg-slate-50 p-4 rounded-lg border-l-4 border-slate-300 italic text-slate-500 text-sm">
+                                            💡 專業建議：{node.tips}
+                                        </div>
+                                    )}
+                                    <button onClick={handleReset} className="w-full bg-slate-900 text-white font-bold py-4 rounded-xl hover:bg-slate-800 transition-colors">重新判定</button>
+                                </div>
+                            )}
+                        </div>
+                        <footer className="mt-8 text-center text-slate-400 text-xs">
+                            © 2024 企業融資決策工具 | 僅供參考，實際以銀行核貸為準
+                        </footer>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
